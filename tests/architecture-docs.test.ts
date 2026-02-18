@@ -1,0 +1,190 @@
+import { describe, it } from "node:test";
+import assert from "node:assert";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const docsDir = path.join(__dirname, "..", "docs");
+const architecturePath = path.join(docsDir, "ARCHITECTURE.md");
+const srcDir = path.join(__dirname, "..", "src");
+
+describe("ARCHITECTURE.md documentation", () => {
+  it("should exist", () => {
+    assert.ok(fs.existsSync(architecturePath), "ARCHITECTURE.md file should exist");
+  });
+
+  it("should have required sections", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    const requiredSections = [
+      "# Antfarm Architecture",
+      "## Overview",
+      "## Bidirectional Model Fallback Pattern",
+      "### The Problem",
+      "### The Solution",
+      "### Two-Phase Architecture",
+      "### Sequence Diagram",
+      "## Key Components",
+      "### Agent Cron",
+      "### Step Operations",
+      "## Configuration",
+      "## Benefits"
+    ];
+
+    for (const section of requiredSections) {
+      assert.ok(
+        content.includes(section),
+        `Should contain section: ${section}`
+      );
+    }
+  });
+
+  it("should explain the 'why' - cost optimization", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    // Check for cost optimization concepts
+    const costConcepts = [
+      "cost",
+      "token",
+      "expensive",
+      "cheap",
+      "lightweight",
+      "inexpensive"
+    ];
+    
+    const foundConcepts = costConcepts.filter(concept => 
+      content.toLowerCase().includes(concept)
+    );
+    
+    assert.ok(
+      foundConcepts.length >= 3,
+      `Should explain cost optimization (found ${foundConcepts.length} relevant terms)`
+    );
+  });
+
+  it("should explain the 'what' - two-phase polling architecture", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    // Check for two-phase architecture concepts
+    assert.ok(
+      content.includes("Phase 1") || content.includes("phase 1"),
+      "Should mention Phase 1"
+    );
+    assert.ok(
+      content.includes("Phase 2") || content.includes("phase 2"),
+      "Should mention Phase 2"
+    );
+    assert.ok(
+      content.includes("peek") || content.includes("Peek"),
+      "Should mention peek operation"
+    );
+    assert.ok(
+      content.includes("polling"),
+      "Should mention polling"
+    );
+  });
+
+  it("should include sequence diagram or flow chart", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    // Check for ASCII diagram or sequence diagram
+    const hasDiagram = content.includes("```") && (
+      content.includes("───") || // ASCII art lines
+      content.includes("──►") || // ASCII arrows
+      content.includes("◄──") ||
+      content.includes("┌") ||   // Box drawing
+      content.includes("└") ||
+      content.includes("│")
+    );
+    
+    assert.ok(
+      hasDiagram,
+      "Should include a sequence diagram or flow chart (ASCII art with code block)"
+    );
+  });
+
+  it("should reference agent-cron.ts accurately", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    const agentCronPath = path.join(srcDir, "installer", "agent-cron.ts");
+    
+    // Check that the file is referenced
+    assert.ok(
+      content.includes("agent-cron.ts"),
+      "Should reference agent-cron.ts"
+    );
+    
+    // Check that the file actually exists
+    assert.ok(
+      fs.existsSync(agentCronPath),
+      "Referenced file src/installer/agent-cron.ts should exist"
+    );
+    
+    // Check for key functions mentioned
+    assert.ok(
+      content.includes("buildPollingPrompt"),
+      "Should mention buildPollingPrompt function"
+    );
+  });
+
+  it("should reference step-ops.ts accurately", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    const stepOpsPath = path.join(srcDir, "installer", "step-ops.ts");
+    
+    // Check that the file is referenced
+    assert.ok(
+      content.includes("step-ops.ts"),
+      "Should reference step-ops.ts"
+    );
+    
+    // Check that the file actually exists
+    assert.ok(
+      fs.existsSync(stepOpsPath),
+      "Referenced file src/installer/step-ops.ts should exist"
+    );
+    
+    // Check for key functions mentioned
+    assert.ok(
+      content.includes("peekStep"),
+      "Should mention peekStep function"
+    );
+    assert.ok(
+      content.includes("claimStep"),
+      "Should mention claimStep function"
+    );
+  });
+
+  it("should reference correct flow: peek → HAS_WORK? → spawn work session", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    // Check for the core flow pattern
+    assert.ok(
+      content.includes("HAS_WORK") || content.includes("HAS WORK"),
+      "Should mention HAS_WORK condition"
+    );
+    assert.ok(
+      content.includes("NO_WORK") || content.includes("NO WORK"),
+      "Should mention NO_WORK condition"
+    );
+    assert.ok(
+      content.toLowerCase().includes("spawn") || 
+      content.toLowerCase().includes("work session"),
+      "Should mention spawning work session"
+    );
+  });
+
+  it("should have clear structure with proper markdown hierarchy", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    // Check markdown structure
+    const hasH1 = content.match(/^#\s/m);
+    const hasH2 = content.match(/^##\s/m);
+    const hasH3 = content.match(/^###\s/m);
+    const hasCodeBlocks = content.match(/```/g);
+    
+    assert.ok(hasH1, "Should have H1 heading");
+    assert.ok(hasH2, "Should have H2 headings");
+    assert.ok(hasH3, "Should have H3 headings");
+    assert.ok(hasCodeBlocks && hasCodeBlocks.length >= 2, "Should have code blocks");
+  });
+});
