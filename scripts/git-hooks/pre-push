@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+/**
+ * Pre-push Git Hook
+ * 
+ * Runs lockfile verification before allowing a push.
+ * Blocks the push if package-lock.json is out of sync with package.json.
+ * 
+ * To install this hook:
+ *   cp scripts/git-hooks/pre-push .git/hooks/pre-push
+ *   chmod +x .git/hooks/pre-push
+ * 
+ * Or run: npm run setup:hooks (if configured in package.json)
+ */
+
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, dirname } from 'node:path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Colors for terminal output
+const colors = {
+  red: '\x1b[31m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  reset: '\x1b[0m',
+};
+
+/**
+ * Run the lockfile verification check
+ * @returns {boolean} true if lockfile is in sync, false otherwise
+ */
+function runLockfileCheck() {
+  const projectRoot = join(__dirname, '..', '..');
+  const verifyScriptPath = join(projectRoot, 'scripts', 'verify-lockfile.js');
+
+  const result = spawnSync('node', [verifyScriptPath], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+    stdio: ['inherit', 'pipe', 'pipe'],
+  });
+
+  // Output the verification result
+  if (result.stdout) {
+    console.log(result.stdout);
+  }
+  if (result.stderr) {
+    console.error(result.stderr);
+  }
+
+  return result.status === 0;
+}
+
+/**
+ * Main hook function
+ */
+function main() {
+  console.log(`${colors.yellow}Running pre-push hook...${colors.reset}\n`);
+
+  const isInSync = runLockfileCheck();
+
+  if (!isInSync) {
+    console.log(`\n${colors.red}✗ Push blocked: Lockfile is out of sync${colors.reset}`);
+    console.log(`${colors.yellow}Please run 'npm install' and commit the updated package-lock.json${colors.reset}`);
+    process.exit(1);
+  }
+
+  console.log(`\n${colors.green}✓ Lockfile check passed${colors.reset}`);
+  console.log(`${colors.green}✓ Push allowed${colors.reset}\n`);
+  process.exit(0);
+}
+
+// Run if executed directly (either as a script or as a git hook)
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
+
+// Export for testing
+export { runLockfileCheck };
