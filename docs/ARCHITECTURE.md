@@ -22,6 +22,11 @@ This document describes the architecture of Antfarm, with a focus on the bidirec
   - [Cost Optimization Guidelines](#cost-optimization-guidelines)
   - [Timeouts Explained](#timeouts-explained)
 - [Benefits](#benefits)
+- [Cooldown-Triggered Retry Mechanism](#cooldown-triggered-retry-mechanism)
+  - [Abandoned Step Detection](#abandoned-step-detection)
+  - [Cleanup Throttling](#cleanup-throttling)
+  - [retry_count vs abandoned_count](#retry_count-vs-abandoned_count)
+  - [Loop Step Story Retries](#loop-step-story-retries)
 - [Example Cost Comparison](#example-cost-comparison)
 
 ## Overview
@@ -398,3 +403,124 @@ Assuming:
 | Two-phase fallback | $0.75 (95% savings) |
 
 The savings increase with the capability gap between polling and work models.
+
+## Cooldown-Triggered Retry Mechanism
+
+Antfarm includes a robust retry mechanism that handles both explicit failures and "abandoned" steps—cases where an agent claimed work but never completed it (e.g., due to crashes, network issues, or timeouts). This is implemented via the `cleanupAbandonedSteps()` function in `src/installer/step-ops.ts`.
+
+### Abandoned Step Detection
+
+A step is considered "abandoned" when it has been in the `running` status for too long without updates. The detection threshold is calculated as:
+
+```
+ABANDONED_THRESHOLD_MS = (max_role_timeout_seconds + 5 minutes) × 1000
+```
+
+Where `max_role_timeout_seconds` is the maximum timeout configured for any agent role in the workflow. The 5-minute buffer provides grace time for network latency and cleanup operations.
+
+The detection query identifies steps where:
+- `status = 'running'`
+- Time since last `updated_at` exceeds the threshold
+
+This check runs automatically during `claimStep()` and can also be invoked independently by medic/health-check crons.
+
+### Cleanup Throttling
+
+To prevent database overload, cleanup is throttled to run **at most once every 5 minutes** across all agents:
+
+```typescript
+const CLEANUP_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes
+let lastCleanupTime = 0;
+
+function claimStep(agentId: string): ClaimResult {
+  const now = Date.now();
+  if (now - lastCleanupTime >= CLEANUP_THROTTLE_MS) {
+    cleanupAbandonedSteps();
+    lastCleanupTime = now;
+  }
+  // ... continue with claiming
+}
+```
+
+This throttle is shared globally across all `claimStep()` calls, ensuring that even with many agents, cleanup runs at most once per 5-minute window.
+
+### retry_count vs abandoned_count
+
+Antfarm distinguishes between two types of retries:
+
+| Counter | Incremented When | Max Value | Purpose |
+|---------|------------------|-----------|---------|
+| `retry_count` | Agent explicitly calls `failStep()` (work failed) | `max_retries` (configurable per step) | Tracks intentional work failures |
+| `abandoned_count` | Step detected as abandoned (agent disappeared) | `MAX_ABANDON_RESETS = 5` | Tracks transient/agent failures |
+
+**Why separate counters?**
+- **retry_count**: Increments when work is attempted but fails (e.g., tests fail, build errors). This indicates a problem with the work itself.
+- **abandoned_count**: Increments when an agent vanishes without completing. This indicates infrastructure/transient issues, not work quality issues.
+
+Abandoned steps get more chances (`MAX_ABANDON_RESETS = 5`) than explicit failures because abandonment usually indicates temporary issues (network blip, agent restart) rather than fundamental problems with the work.
+
+When a step exceeds `MAX_ABANDON_RESETS`, it is marked as `failed` and the run fails:
+
+```typescript
+if (newAbandonCount >= MAX_ABANDON_RESETS) {
+  // Fail the step and run
+  UPDATE steps SET status = 'failed', ...
+  UPDATE runs SET status = 'failed', ...
+}
+```
+
+### Loop Step Story Retries
+
+Loop steps have special retry behavior because they process multiple stories. The retry logic differs based on context:
+
+#### Per-Story Retries (Inside Loop)
+
+When a loop step is processing a specific story and gets abandoned:
+- The **story's** `retry_count` is incremented (not the step's)
+- The story is reset to `pending` status
+- The step's `current_story_id` is cleared
+- The step itself returns to `pending` for the next story attempt
+
+```typescript
+if (step.type === 'loop' && step.current_story_id) {
+  const newRetry = story.retry_count + 1;
+  if (newRetry > story.max_retries) {
+    // Fail the story, step, and run
+  } else {
+    // Reset story to pending for retry
+    UPDATE stories SET status = 'pending', retry_count = ?
+    UPDATE steps SET status = 'pending', current_story_id = NULL
+  }
+}
+```
+
+#### Per-Step Retries (No Active Story)
+
+When a loop step is abandoned without an active story (e.g., during initialization or between stories):
+- The **step's** `abandoned_count` is incremented
+- Follows standard abandonment logic
+
+This distinction ensures that:
+1. Each story gets its own retry budget independent of other stories
+2. A flaky story doesn't consume the step's abandonment tolerance
+3. Infrastructure issues (step abandonment) are tracked separately from work quality issues (story retries)
+
+### Stuck Pipeline Recovery
+
+The cleanup mechanism also recovers "stuck" pipelines where:
+- A loop step completed (`status = 'done'`)
+- No subsequent steps are `pending` or `running`
+- But later steps exist in `waiting` status
+
+In this case, `advancePipeline()` is automatically invoked to continue execution.
+
+### Abandoned Story Cleanup
+
+Stories can also be abandoned if an agent crashes while processing them. The cleanup:
+- Resets abandoned `running` stories back to `pending`
+- Does **not** increment `retry_count` (abandonment ≠ failure)
+- Allows the story to be picked up by the next available agent
+
+This ensures that transient agent failures don't waste story retry budgets.
+
+## Benefits

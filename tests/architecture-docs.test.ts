@@ -281,10 +281,113 @@ describe("Polling Configuration Documentation", () => {
 
   it("should explain cost optimization guidelines", () => {
     const content = fs.readFileSync(architecturePath, "utf-8");
-    
+
     assert.ok(
       content.includes("Cost Optimization Guidelines"),
       "Should have cost optimization guidelines section"
+    );
+  });
+});
+
+describe("Cooldown-Triggered Retry Mechanism Documentation", () => {
+  it("should document cooldown-triggered retry mechanism", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+
+    assert.ok(
+      content.includes("Cooldown-Triggered Retry Mechanism"),
+      "Should have cooldown-triggered retry mechanism section"
+    );
+  });
+
+  it("should document abandoned step detection logic", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+
+    assert.ok(
+      content.includes("Abandoned Step Detection"),
+      "Should have abandoned step detection section"
+    );
+    assert.ok(
+      content.includes("ABANDONED_THRESHOLD_MS"),
+      "Should mention ABANDONED_THRESHOLD_MS"
+    );
+    assert.ok(
+      content.includes("max_role_timeout_seconds") || content.includes("max role timeout"),
+      "Should mention max role timeout"
+    );
+    assert.ok(
+      content.includes("5 minute") || content.includes("5-minute"),
+      "Should mention 5 minute buffer"
+    );
+  });
+
+  it("should document cleanup throttling mechanism", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+
+    assert.ok(
+      content.includes("Cleanup Throttling"),
+      "Should have cleanup throttling section"
+    );
+    assert.ok(
+      content.includes("CLEANUP_THROTTLE_MS") || content.includes("5 minutes"),
+      "Should mention 5 minute throttle"
+    );
+    assert.ok(
+      content.includes("claimStep"),
+      "Should mention claimStep in throttling context"
+    );
+  });
+
+  it("should explain difference between retry_count and abandoned_count", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+
+    assert.ok(
+      content.includes("retry_count vs abandoned_count") ||
+      content.includes("retry_count") && content.includes("abandoned_count"),
+      "Should explain retry_count vs abandoned_count"
+    );
+    assert.ok(
+      content.includes("MAX_ABANDON_RESETS") || content.includes("MAX_ABANDON"),
+      "Should mention MAX_ABANDON_RESETS"
+    );
+    assert.ok(
+      content.includes("failStep") || content.includes("explicit"),
+      "Should mention explicit failure mechanism"
+    );
+  });
+
+  it("should document loop step story retry behavior", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    const contentLower = content.toLowerCase();
+
+    assert.ok(
+      content.includes("Loop Step Story Retries") || contentLower.includes("loop step"),
+      "Should have loop step story retries section"
+    );
+    assert.ok(
+      contentLower.includes("per-story") || contentLower.includes("per story"),
+      "Should mention per-story retries"
+    );
+    assert.ok(
+      content.includes("current_story_id"),
+      "Should mention current_story_id"
+    );
+  });
+
+  it("should reference cleanupAbandonedSteps function", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+
+    assert.ok(
+      content.includes("cleanupAbandonedSteps"),
+      "Should reference cleanupAbandonedSteps function"
+    );
+  });
+
+  it("should reference step-ops.ts for retry mechanism", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+
+    assert.ok(
+      content.includes("step-ops.ts"),
+      "Should reference step-ops.ts"
     );
   });
 });
