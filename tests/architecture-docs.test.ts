@@ -663,3 +663,128 @@ describe("Source Code Documentation - JSDoc Comments", () => {
     );
   });
 });
+
+describe("README Architecture Section", () => {
+  const readmePath = path.join(__dirname, "..", "README.md");
+
+  it("should exist", () => {
+    assert.ok(fs.existsSync(readmePath), "README.md file should exist");
+  });
+
+  it("should have 'Architecture' or 'How It Works' section", () => {
+    const content = fs.readFileSync(readmePath, "utf-8");
+    
+    const hasArchitectureSection = content.includes("## Architecture") || 
+                                   content.includes("## How It Works");
+    assert.ok(
+      hasArchitectureSection,
+      "README should have 'Architecture' or 'How It Works' section"
+    );
+  });
+
+  it("should link to docs/ARCHITECTURE.md", () => {
+    const content = fs.readFileSync(readmePath, "utf-8");
+    
+    assert.ok(
+      content.includes("docs/ARCHITECTURE.md"),
+      "README should link to docs/ARCHITECTURE.md"
+    );
+  });
+
+  it("should link to docs/PIPELINE_CHECKLIST.md", () => {
+    const content = fs.readFileSync(readmePath, "utf-8");
+    
+    assert.ok(
+      content.includes("docs/PIPELINE_CHECKLIST.md"),
+      "README should link to docs/PIPELINE_CHECKLIST.md"
+    );
+  });
+
+  it("should use relative paths for documentation links", () => {
+    const content = fs.readFileSync(readmePath, "utf-8");
+    
+    // Check that links use relative paths (start with docs/ not http)
+    const architectureLinkMatch = content.match(/\[.*?\]\((.*ARCHITECTURE\.md.*?)\)/);
+    const checklistLinkMatch = content.match(/\[.*?\]\((.*PIPELINE_CHECKLIST\.md.*?)\)/);
+    
+    assert.ok(architectureLinkMatch, "Should have a markdown link to ARCHITECTURE.md");
+    assert.ok(checklistLinkMatch, "Should have a markdown link to PIPELINE_CHECKLIST.md");
+    
+    const architectureLink = architectureLinkMatch[1];
+    const checklistLink = checklistLinkMatch[1];
+    
+    // Links should use relative paths (not absolute URLs)
+    assert.ok(
+      !architectureLink.startsWith("http"),
+      "ARCHITECTURE.md link should use relative path, not URL"
+    );
+    assert.ok(
+      !checklistLink.startsWith("http"),
+      "PIPELINE_CHECKLIST.md link should use relative path, not URL"
+    );
+    
+    // Links should start with docs/
+    assert.ok(
+      architectureLink.startsWith("docs/"),
+      "ARCHITECTURE.md link should start with 'docs/'"
+    );
+    assert.ok(
+      checklistLink.startsWith("docs/"),
+      "PIPELINE_CHECKLIST.md link should start with 'docs/'"
+    );
+  });
+
+  it("should have working relative links (files exist)", () => {
+    const readmeContent = fs.readFileSync(readmePath, "utf-8");
+    const repoRoot = path.join(__dirname, "..");
+    
+    // Extract all markdown links to .md files
+    const mdLinks = readmeContent.match(/\[.*?\]\(([^)]+\.md[^)]*)\)/g) || [];
+    
+    for (const link of mdLinks) {
+      const match = link.match(/\[.*?\]\(([^)]+\.md[^)]*)\)/);
+      if (!match) continue;
+      
+      const linkPath = match[1].split("#")[0]; // Remove anchor
+      const fullPath = path.join(repoRoot, linkPath);
+      
+      assert.ok(
+        fs.existsSync(fullPath),
+        `Linked file should exist: ${linkPath}`
+      );
+    }
+  });
+
+  it("should briefly explain the bidirectional model fallback pattern", () => {
+    const content = fs.readFileSync(readmePath, "utf-8");
+    
+    // Should mention the two-phase pattern
+    assert.ok(
+      content.toLowerCase().includes("phase 1") || content.toLowerCase().includes("phase one"),
+      "README should mention Phase 1"
+    );
+    assert.ok(
+      content.toLowerCase().includes("phase 2") || content.toLowerCase().includes("phase two"),
+      "README should mention Phase 2"
+    );
+    assert.ok(
+      content.toLowerCase().includes("peek") || content.toLowerCase().includes("poll"),
+      "README should mention peek or polling"
+    );
+  });
+
+  it("should mention cost optimization benefits", () => {
+    const content = fs.readFileSync(readmePath, "utf-8");
+    
+    const hasCostContent = 
+      content.toLowerCase().includes("cost") ||
+      content.toLowerCase().includes("token") ||
+      content.toLowerCase().includes("inexpensive") ||
+      content.toLowerCase().includes("lightweight");
+    
+    assert.ok(
+      hasCostContent,
+      "README should mention cost optimization benefits"
+    );
+  });
+});

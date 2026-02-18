@@ -65,6 +65,19 @@ triage → investigate → setup → fix → verify → PR
 2. **Install** — One command provisions everything: agent workspaces, cron polling, subagent permissions. No Docker, no queues, no external services.
 3. **Run** — Agents poll for work independently. Claim a step, do the work, pass context to the next agent. SQLite tracks state. Cron keeps it moving.
 
+## Architecture
+
+Antfarm uses a bidirectional model fallback pattern to optimize cost and performance:
+
+- **Phase 1 (Peek)**: A lightweight, inexpensive model polls for pending work
+- **Phase 2 (Claim)**: A capable, more expensive model only runs when work is available
+
+This two-phase approach dramatically reduces token consumption when workflows are idle while maintaining fast response times when work arrives.
+
+For details, see:
+- [Architecture Documentation](docs/ARCHITECTURE.md) — Deep dive into the bidirectional model fallback pattern
+- [Pipeline Checklist](docs/PIPELINE_CHECKLIST.md) — Pre-deployment configuration checklist
+
 ### Minimal by design
 
 YAML + SQLite + cron. That's it. No Redis, no Kafka, no container orchestrator. Antfarm is a TypeScript CLI with zero external dependencies. It runs wherever OpenClaw runs.
