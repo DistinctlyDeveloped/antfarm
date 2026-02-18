@@ -14,7 +14,15 @@ This document describes the architecture of Antfarm, with a focus on the bidirec
   - [Agent Cron (`src/installer/agent-cron.ts`)](#agent-cron-srcinstalleragent-cronts)
   - [Step Operations (`src/installer/step-ops.ts`)](#step-operations-srcinstallerstep-opsts)
 - [Configuration](#configuration)
+  - [Workflow-Level Polling Configuration](#workflow-level-polling-configuration)
+  - [Per-Agent Polling Overrides](#per-agent-polling-overrides)
+  - [Fallback Chain](#fallback-chain-priority-order)
+  - [Complete Configuration Example](#complete-configuration-example)
+  - [Default Values](#default-values)
+  - [Cost Optimization Guidelines](#cost-optimization-guidelines)
+  - [Timeouts Explained](#timeouts-explained)
 - [Benefits](#benefits)
+- [Example Cost Comparison](#example-cost-comparison)
 
 ## Overview
 
@@ -216,26 +224,126 @@ This is called by the polling agent only when `peekStep` returns `"HAS_WORK"`.
 
 The model fallback pattern can be configured at multiple levels:
 
-### Workflow Level (in `workflow.yml`)
+### Workflow-Level Polling Configuration
+
+The top-level `polling` section in `workflow.yml` defines defaults for all agents in the workflow:
 
 ```yaml
+id: feature-dev
+name: Feature Development Workflow
+version: 5
+
 polling:
-  model: "gpt-4o-mini"      # Default polling model (cheap)
-  timeoutSeconds: 120       # Polling session timeout
+  model: gpt-4o-mini        # Model used for polling (Phase 1)
+  timeoutSeconds: 120       # Timeout for polling sessions
 
 agents:
   - id: developer
-    model: "claude-3-5-sonnet"  # Full work model (capable)
-    # Inherits workflow polling settings
+    model: claude-3-5-sonnet  # Model used for work (Phase 2)
+    # Inherits polling.model = gpt-4o-mini
+    # Inherits polling.timeoutSeconds = 120
 ```
 
-### Agent Level
+#### Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `polling.model` | string | `"default"` | The AI model used for polling sessions. Should be a lightweight, inexpensive model. |
+| `polling.timeoutSeconds` | number | `120` | Maximum duration (in seconds) for a polling session before it's terminated. |
+
+### Per-Agent Polling Overrides
+
+Individual agents can override the workflow-level polling settings:
 
 ```yaml
 agents:
   - id: developer
-    model: "claude-3-5-sonnet"      # Full work model
-    pollingModel: "gpt-4o-mini"     # Override polling model
+    name: Developer
+    model: claude-3-5-sonnet      # Full work model
+    pollingModel: gpt-4o-mini     # Override: use this for polling
+    # Inherits polling.timeoutSeconds from workflow
+
+  - id: verifier
+    name: Verifier
+    model: gpt-4o                 # Full work model
+    pollingModel: gpt-4o-mini     # Override polling model
+    # Can also override timeout via workflow-level config
+```
+
+#### Agent-Level Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `agent.model` | string | required | The AI model used when this agent executes actual work (Phase 2). |
+| `agent.pollingModel` | string | (inherited) | Overrides `polling.model` for this specific agent. |
+
+### Fallback Chain (Priority Order)
+
+When determining which model to use for polling, Antfarm follows this fallback chain:
+
+```
+agent.pollingModel → workflow.polling.model → "default"
+```
+
+1. **First**: `agent.pollingModel` — if specified on the agent, use it
+2. **Second**: `workflow.polling.model` — if specified at workflow level, use it
+3. **Third**: `"default"` — use the system default model
+
+This allows flexible configuration:
+- Set a workflow-wide default for consistency
+- Override specific agents that need different polling behavior
+- Rely on system defaults for simple workflows
+
+### Complete Configuration Example
+
+```yaml
+id: my-workflow
+name: My Workflow
+version: 1
+
+# Workflow-level defaults
+polling:
+  model: gpt-4o-mini        # Cheap model for polling
+  timeoutSeconds: 120       # 2 minute timeout
+
+agents:
+  # Developer uses workflow defaults
+  - id: developer
+    name: Developer
+    model: claude-3-5-sonnet
+    role: coding
+    workspace:
+      baseDir: agents/developer
+      files:
+        AGENTS.md: agents/developer/AGENTS.md
+
+  # Verifier uses same polling model but shorter timeout
+  - id: verifier
+    name: Verifier
+    model: gpt-4o
+    pollingModel: gpt-4o-mini   # Explicit (same as default)
+    role: verification
+    workspace:
+      baseDir: agents/verifier
+      files:
+        AGENTS.md: agents/verifier/AGENTS.md
+
+  # Planner uses a different, cheaper polling model
+  - id: planner
+    name: Planner
+    model: claude-3-5-sonnet
+    pollingModel: gpt-3.5-turbo  # Override: even cheaper for simple checks
+    role: analysis
+    workspace:
+      baseDir: agents/planner
+      files:
+        AGENTS.md: agents/planner/AGENTS.md
+
+steps:
+  - id: plan
+    agent: planner
+    input: "Plan the work..."
+    expects: "STATUS: done"
 ```
 
 ### Default Values
@@ -245,6 +353,26 @@ agents:
 - **Polling Timeout**: 120 seconds
 - **Work Timeout**: 30 minutes (configurable)
 - **Cron Interval**: 5 minutes (configurable via `cron.interval_ms`)
+
+### Cost Optimization Guidelines
+
+When configuring polling models:
+
+1. **Choose lightweight models** — Models like `gpt-4o-mini` or `gpt-3.5-turbo` are ideal for polling
+2. **Keep timeouts short** — Polling should complete quickly (30-120 seconds); work sessions need longer
+3. **Use per-agent overrides sparingly** — Only override when an agent has special polling requirements
+4. **Consider workload patterns** — High-frequency polling benefits more from cheaper models
+
+### Timeouts Explained
+
+- **Polling timeout** (`polling.timeoutSeconds`): How long the lightweight polling agent runs
+  - Default: 120 seconds (2 minutes)
+  - Recommended: 60-180 seconds
+  - Polling is simple work-checking; should complete quickly
+
+- **Work timeout** (internal, 30 minutes): How long the full work session can run
+  - Set via `timeoutSeconds` on agent (different from polling)
+  - Work sessions execute actual tasks and need more time
 
 ## Benefits
 

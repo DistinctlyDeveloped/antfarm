@@ -188,3 +188,103 @@ describe("ARCHITECTURE.md documentation", () => {
     assert.ok(hasCodeBlocks && hasCodeBlocks.length >= 2, "Should have code blocks");
   });
 });
+
+describe("Polling Configuration Documentation", () => {
+  it("should document workflow-level polling configuration", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    assert.ok(
+      content.includes("Workflow-Level Polling Configuration"),
+      "Should have section on workflow-level polling configuration"
+    );
+    assert.ok(
+      content.includes("polling.model"),
+      "Should document polling.model option"
+    );
+    assert.ok(
+      content.includes("polling.timeoutSeconds"),
+      "Should document polling.timeoutSeconds option"
+    );
+  });
+
+  it("should document per-agent polling overrides", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    assert.ok(
+      content.includes("Per-Agent Polling Overrides"),
+      "Should have section on per-agent polling overrides"
+    );
+    assert.ok(
+      content.includes("agent.pollingModel") || content.includes("pollingModel"),
+      "Should document agent.pollingModel option"
+    );
+    assert.ok(
+      content.includes("agent.model") || content.includes("pollingModel"),
+      "Should mention agent model configuration"
+    );
+  });
+
+  it("should document the fallback priority chain", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    assert.ok(
+      content.includes("Fallback Chain") || content.includes("fallback chain"),
+      "Should document fallback chain"
+    );
+    assert.ok(
+      content.includes("agent.pollingModel") && content.includes("workflow.polling.model"),
+      "Should show the full fallback chain"
+    );
+    assert.ok(
+      content.includes("→"),
+      "Should show priority order with arrows"
+    );
+  });
+
+  it("should include example YAML configuration", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    assert.ok(
+      content.includes("Complete Configuration Example") || content.includes("Example YAML"),
+      "Should have a complete example section"
+    );
+    
+    // Check for YAML code blocks with polling config
+    const yamlBlocks = content.match(/```yaml[\s\S]*?```/g) || [];
+    const hasPollingExample = yamlBlocks.some(block => 
+      block.includes("polling:") && 
+      (block.includes("model:") || block.includes("timeoutSeconds:"))
+    );
+    
+    assert.ok(
+      hasPollingExample,
+      "Should include YAML example with polling configuration"
+    );
+  });
+
+  it("should document default values", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    assert.ok(
+      content.includes("Default Values"),
+      "Should have section on default values"
+    );
+    assert.ok(
+      content.includes("120") && content.includes("seconds"),
+      "Should mention default timeout of 120 seconds"
+    );
+    assert.ok(
+      content.includes('"default"') || content.includes("'default'"),
+      "Should mention default model as 'default'"
+    );
+  });
+
+  it("should explain cost optimization guidelines", () => {
+    const content = fs.readFileSync(architecturePath, "utf-8");
+    
+    assert.ok(
+      content.includes("Cost Optimization Guidelines"),
+      "Should have cost optimization guidelines section"
+    );
+  });
+});
