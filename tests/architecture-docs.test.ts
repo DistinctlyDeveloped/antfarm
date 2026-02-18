@@ -391,3 +391,116 @@ describe("Cooldown-Triggered Retry Mechanism Documentation", () => {
     );
   });
 });
+
+describe("PIPELINE_CHECKLIST.md documentation", () => {
+  const checklistPath = path.join(docsDir, "PIPELINE_CHECKLIST.md");
+
+  it("should exist", () => {
+    assert.ok(fs.existsSync(checklistPath), "PIPELINE_CHECKLIST.md file should exist");
+  });
+
+  it("should have required structure with Table of Contents", () => {
+    const content = fs.readFileSync(checklistPath, "utf-8");
+
+    assert.ok(
+      content.includes("# Workflow Agent Pipeline Checklist"),
+      "Should have main title"
+    );
+    assert.ok(
+      content.includes("## Table of Contents"),
+      "Should have Table of Contents"
+    );
+    assert.ok(
+      content.includes("## Pre-Deployment Checklist"),
+      "Should have Pre-Deployment Checklist section"
+    );
+  });
+
+  it("should include polling model configuration verification", () => {
+    const content = fs.readFileSync(checklistPath, "utf-8");
+
+    assert.ok(
+      content.includes("Polling Model Configuration"),
+      "Should have polling model configuration section"
+    );
+    assert.ok(
+      content.includes("workflow.polling.model") || content.includes("polling.model"),
+      "Should reference workflow polling model"
+    );
+    assert.ok(
+      content.includes("agent.pollingModel") || content.includes("pollingModel"),
+      "Should reference agent polling model"
+    );
+  });
+
+  it("should include timeout configuration checks", () => {
+    const content = fs.readFileSync(checklistPath, "utf-8");
+
+    assert.ok(
+      content.includes("Timeout Configuration"),
+      "Should have timeout configuration section"
+    );
+    assert.ok(
+      content.includes("polling.timeoutSeconds") || content.includes("timeoutSeconds"),
+      "Should mention polling timeout"
+    );
+  });
+
+  it("should include agent role assignment verification", () => {
+    const content = fs.readFileSync(checklistPath, "utf-8");
+
+    assert.ok(
+      content.includes("Agent Role Assignment"),
+      "Should have agent role assignment section"
+    );
+    assert.ok(
+      content.includes("role:") || content.includes("role"),
+      "Should mention agent role"
+    );
+  });
+
+  it("should include retry policy verification", () => {
+    const content = fs.readFileSync(checklistPath, "utf-8");
+
+    assert.ok(
+      content.includes("Retry Policy Verification"),
+      "Should have retry policy verification section"
+    );
+    assert.ok(
+      content.includes("max_retries"),
+      "Should mention max_retries"
+    );
+    assert.ok(
+      content.includes("abandoned") || content.includes("ABANDON"),
+      "Should mention abandonment handling"
+    );
+  });
+
+  it("should reference bidirectional model fallback pattern doc", () => {
+    const content = fs.readFileSync(checklistPath, "utf-8");
+
+    assert.ok(
+      content.includes("## References"),
+      "Should have References section"
+    );
+    assert.ok(
+      content.includes("ARCHITECTURE.md"),
+      "Should reference ARCHITECTURE.md"
+    );
+    assert.ok(
+      content.includes("Bidirectional Model Fallback Pattern") ||
+      content.includes("bidirectional model fallback"),
+      "Should reference bidirectional model fallback pattern"
+    );
+  });
+
+  it("should include checklist items with checkboxes", () => {
+    const content = fs.readFileSync(checklistPath, "utf-8");
+
+    const checkboxCount = (content.match(/- \[ \]/g) || []).length;
+    assert.ok(
+      checkboxCount >= 8,
+      `Should have at least 8 checklist items (found ${checkboxCount})`
+    );
+  });
+});
