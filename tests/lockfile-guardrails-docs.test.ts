@@ -21,15 +21,11 @@ describe("Lockfile Guardrails Documentation", () => {
     assert.ok(content.length > 100, "documentation should have substantial content");
   });
 
-  it("explains what a lockfile guardrail is", () => {
+  it("explains what the guardrail does", () => {
     content = fs.readFileSync(DOCS_PATH, "utf-8");
     assert.ok(
-      content.includes("What is a Lockfile Guardrail") || content.includes("what a lockfile guardrail"),
-      "should explain what a lockfile guardrail is"
-    );
-    assert.ok(
-      content.includes("automated check") || content.includes("ensures"),
-      "should describe it as a check/validation"
+      content.includes("What the Guardrail Does") || content.includes("what the guardrail"),
+      "should explain what the guardrail does"
     );
     assert.ok(
       content.includes("package-lock.json") && content.includes("package.json"),
@@ -40,26 +36,22 @@ describe("Lockfile Guardrails Documentation", () => {
   it("explains why lockfile sync matters", () => {
     content = fs.readFileSync(DOCS_PATH, "utf-8");
     assert.ok(
-      content.includes("Why") && (content.includes("Sync Matters") || content.includes("sync")),
+      content.includes("Why Lockfile Sync Matters"),
       "should have section explaining why sync matters"
     );
     assert.ok(
-      content.includes("deterministic") || content.includes("reproducib"),
-      "should mention deterministic/reproducible builds"
+      content.includes("Deterministic") || content.includes("deterministic"),
+      "should mention deterministic builds"
     );
     assert.ok(
-      content.toLowerCase().includes("security") || content.toLowerCase().includes("vulnerabilit"),
-      "should mention security risks"
+      content.toLowerCase().includes("security"),
+      "should mention security"
     );
   });
 
   it("documents risks of out-of-sync lockfiles", () => {
     content = fs.readFileSync(DOCS_PATH, "utf-8");
     const lowerContent = content.toLowerCase();
-    assert.ok(
-      lowerContent.includes("non-deterministic") || lowerContent.includes("unpredictable"),
-      "should mention non-deterministic behavior"
-    );
     assert.ok(
       lowerContent.includes("security") || lowerContent.includes("vulnerabilit"),
       "should mention security vulnerabilities"
@@ -78,8 +70,40 @@ describe("Lockfile Guardrails Documentation", () => {
       "should mention difference between npm install and npm ci"
     );
     assert.ok(
-      content.includes("What Causes") || content.includes("causes"),
+      content.includes("What Causes Lockfile Desync"),
       "should have section about causes of desync"
+    );
+  });
+
+  it("includes local setup instructions", () => {
+    content = fs.readFileSync(DOCS_PATH, "utf-8");
+    assert.ok(
+      content.includes("Local Setup"),
+      "should have local setup section"
+    );
+    assert.ok(
+      content.includes("setup-hooks.js"),
+      "should mention setup-hooks.js"
+    );
+    assert.ok(
+      content.includes("node scripts/setup-hooks.js"),
+      "should include setup command"
+    );
+  });
+
+  it("explains CI integration", () => {
+    content = fs.readFileSync(DOCS_PATH, "utf-8");
+    assert.ok(
+      content.includes("CI/CD Pipeline Integration") || content.includes("CI Integration"),
+      "should have CI integration section"
+    );
+    assert.ok(
+      content.includes(".github/workflows/lockfile-check.yml"),
+      "should mention the CI workflow file"
+    );
+    assert.ok(
+      content.includes("GitHub Actions"),
+      "should mention GitHub Actions"
     );
   });
 
@@ -87,16 +111,24 @@ describe("Lockfile Guardrails Documentation", () => {
     content = fs.readFileSync(DOCS_PATH, "utf-8");
     const lowerContent = content.toLowerCase();
     assert.ok(
-      lowerContent.includes("remediation") || lowerContent.includes("how to") || lowerContent.includes("fix"),
+      lowerContent.includes("remediation") || lowerContent.includes("fix"),
       "should have remediation section"
     );
     assert.ok(
       lowerContent.includes("npm install"),
       "should recommend npm install"
     );
+  });
+
+  it("includes troubleshooting section", () => {
+    content = fs.readFileSync(DOCS_PATH, "utf-8");
     assert.ok(
-      lowerContent.includes("never manually edit") || lowerContent.includes("always use npm install"),
-      "should warn against manual edits or recommend npm install"
+      content.includes("Troubleshooting"),
+      "should have troubleshooting section"
+    );
+    assert.ok(
+      content.includes('"Lockfile is out of sync"'),
+      "should document out of sync error"
     );
   });
 
@@ -106,10 +138,6 @@ describe("Lockfile Guardrails Documentation", () => {
     assert.ok(
       lowerContent.includes("check") && lowerContent.includes("local"),
       "should have section about local checking"
-    );
-    assert.ok(
-      lowerContent.includes("git diff"),
-      "should mention git diff for checking changes"
     );
     assert.ok(
       content.includes("```bash") || content.includes("```"),
@@ -125,12 +153,8 @@ describe("Lockfile Guardrails Documentation", () => {
       "should mention CI/CD pipelines"
     );
     assert.ok(
-      lowerContent.includes("required"),
-      "should state that this is required"
-    );
-    assert.ok(
-      lowerContent.includes("github actions") || lowerContent.includes("example"),
-      "should include pipeline examples"
+      content.includes("```yaml") || content.includes("yml"),
+      "should include CI configuration examples"
     );
   });
 

@@ -128,6 +128,10 @@ steps:
 
 Full guide: [docs/creating-workflows.md](docs/creating-workflows.md)
 
+### Lockfile Guardrails
+
+This project uses an automated lockfile guardrail system to ensure `package-lock.json` stays synchronized with `package.json`. Learn more about setup, CI integration, and troubleshooting: [docs/lockfile-guardrails.md](docs/lockfile-guardrails.md)
+
 ---
 
 ## Security

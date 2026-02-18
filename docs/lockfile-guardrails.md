@@ -1,39 +1,43 @@
-# Lockfile Guardrails
+# Lockfile Guardrail System
 
-## What is a Lockfile Guardrail?
+The lockfile guardrail system ensures that `package-lock.json` stays in sync with `package.json` by providing both local development checks and CI/CD validation.
 
-A lockfile guardrail is an automated check that ensures your `package-lock.json` file stays in sync with your `package.json` file. This check runs in CI/CD pipelines to prevent deployment of code with inconsistent dependency specifications.
+## Overview
 
-The guardrail works by:
-1. Running `npm install` in a clean environment
-2. Checking if `package-lock.json` was modified by the install
-3. Failing the build if any changes are detected
+The guardrail system consists of:
+
+1. **Verification Script** (`scripts/verify-lockfile.js`) - Core logic for checking lockfile sync
+2. **Pre-push Hook** (`scripts/git-hooks/pre-push`) - Local check before pushing code
+3. **Setup Script** (`scripts/setup-hooks.js`) - Installs git hooks for local development
+4. **CI Workflow** (`.github/workflows/lockfile-check.yml`) - Validates lockfile in pull requests
+
+## What the Guardrail Does
+
+The guardrail verifies that every dependency declared in `package.json` has a corresponding entry in `package-lock.json`. It:
+
+- Parses `package.json` and extracts all dependencies (production, dev, optional, peer)
+- Checks `package-lock.json` for matching entries
+- Handles both lockfile v2 and v3 formats
+- Provides clear error messages with remediation steps
 
 ## Why Lockfile Sync Matters
 
-Keeping `package-lock.json` in sync with `package.json` is critical for several reasons:
-
 ### Deterministic Builds
-When the lockfile is out of sync, different environments may install different versions of dependencies. This leads to:
+Without synchronized lockfiles, different environments may resolve dependencies differently:
 - "Works on my machine" problems
 - Unpredictable behavior across development, CI, and production
 - Difficult-to-reproduce bugs
 
-### Security Vulnerabilities
+### Security
 Out-of-sync lockfiles can:
 - Install unintended package versions with known vulnerabilities
 - Bypass security audits that rely on the lockfile
-- Create gaps between what's declared (package.json) and what's installed (node_modules)
+- Create gaps between declared and installed dependencies
 
-### Dependency Resolution Issues
-npm uses `package-lock.json` to resolve the entire dependency tree. When out of sync:
-- Transitive dependencies may change unexpectedly
-- Version conflicts may be resolved differently across environments
-- Audit and dependency scanning tools become unreliable
+### Team Consistency
+Automated checks ensure all team members follow the same dependency management practices.
 
-## What Causes Lockfile Desync?
-
-Common causes of package-lock.json getting out of sync:
+## What Causes Lockfile Desync
 
 ### Manual package.json Edits
 ```bash
@@ -57,47 +61,86 @@ git commit -m "Add lodash"
 - Different npm versions may generate different lockfile formats
 - Always use a consistent npm version across environments
 
-## How to Prevent Desync
+## Local Setup
 
-### Always Use npm install After Editing Dependencies
+### Quick Setup
+
+Run the setup script to install git hooks:
 
 ```bash
-# CORRECT: Let npm manage both files
-npm install lodash@^4.17.21
-git add package.json package-lock.json
-git commit -m "Add lodash dependency"
+node scripts/setup-hooks.js
 ```
 
-### Never Manually Edit package.json Without Running npm install
+Or if you have it configured in package.json:
 
 ```bash
-# If you must edit package.json manually:
-vim package.json
-npm install  # Regenerate lockfile
-git add package.json package-lock.json
-git commit -m "Update dependencies"
+npm run setup:hooks
 ```
 
-### After Merge Conflicts in Dependencies
+### What the Setup Script Does
+
+The setup script (`scripts/setup-hooks.js`):
+
+1. Copies hooks from `scripts/git-hooks/` to `.git/hooks/`
+2. Makes them executable
+3. Verifies installation success
+
+The script is **idempotent** - safe to run multiple times. It will overwrite existing hooks with the latest versions.
+
+### Manual Setup
+
+If you prefer to install hooks manually:
 
 ```bash
-# After resolving package.json conflicts
-git checkout --theirs package.json  # or merge manually
-rm -rf node_modules package-lock.json
-npm install
-git add package.json package-lock.json
+cp scripts/git-hooks/pre-push .git/hooks/pre-push
+chmod +x .git/hooks/pre-push
+```
+
+## How the Pre-push Hook Works
+
+Once installed, the pre-push hook automatically runs before every `git push`:
+
+```bash
+$ git push origin main
+Running pre-push hook...
+
+✓ Lockfile is in sync with package.json
+
+✓ Lockfile check passed
+✓ Push allowed
+
+Enumerating objects: 5, done.
+...
+```
+
+If the lockfile is out of sync:
+
+```bash
+$ git push origin main
+Running pre-push hook...
+
+✗ Lockfile is out of sync with package.json
+
+Missing dependencies in lockfile:
+  - lodash@^4.17.21
+
+To fix this, run:
+  npm install
+
+Then commit the updated package-lock.json
+
+✗ Push blocked: Lockfile is out of sync
+Please run 'npm install' and commit the updated package-lock.json
+error: failed to push some refs to 'origin'
 ```
 
 ## How to Check for Desync Locally
 
 ### Quick Check
 ```bash
-# Install dependencies and check for changes
-npm install
-git diff package-lock.json
+# Run the verification script
+node scripts/verify-lockfile.js
 ```
-
-If `git diff` shows changes, your lockfile was out of sync.
 
 ### Clean Room Check (More Reliable)
 ```bash
@@ -117,59 +160,79 @@ git add package-lock.json
 git commit -m "Sync lockfile with package.json"
 ```
 
-### Automated Local Check Script
+## CI/CD Pipeline Integration
 
-Add to your package.json:
-```json
-{
-  "scripts": {
-    "check:lockfile": "npm install --package-lock-only && git diff --exit-code package-lock.json"
-  }
+The lockfile check runs automatically on all pull requests targeting `main` or `master`.
+
+### GitHub Actions Workflow
+
+The workflow (`.github/workflows/lockfile-check.yml`) runs on every PR:
+
+```yaml
+name: Lockfile Sync Check
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  lockfile-sync:
+    name: Verify lockfile is in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/verify-lockfile.js
+```
+
+### CI Behavior
+
+- **Pass**: Lockfile is in sync → PR can proceed
+- **Fail**: Lockfile is out of sync → PR is blocked until fixed
+
+The CI runs in non-interactive mode (no color codes) for cleaner log output.
+
+## Using the Verification Script Directly
+
+### Command Line
+
+```bash
+# Check current directory
+node scripts/verify-lockfile.js
+
+# Check specific project
+node scripts/verify-lockfile.js
+# (run from project root)
+```
+
+### Programmatic Usage
+
+```javascript
+import { verifyLockfileSync } from './scripts/verify-lockfile.js';
+
+const result = verifyLockfileSync('/path/to/project');
+
+if (result.inSync) {
+  console.log('Lockfile is valid');
+} else {
+  console.error('Lockfile issue:', result.message);
+  console.log('Fix:', result.fixMessage);
 }
 ```
 
-Run with:
-```bash
-npm run check:lockfile
-```
-
-This will exit with code 1 if the lockfile is out of sync.
-
-## CI/CD Pipeline Integration
-
-**This check is now required in all CI/CD pipelines.**
-
-### GitHub Actions Example
-
-```yaml
-- name: Check lockfile sync
-  run: |
-    npm install --package-lock-only
-    if ! git diff --exit-code package-lock.json; then
-      echo "❌ package-lock.json is out of sync with package.json"
-      echo "Run 'npm install' locally and commit the changes"
-      exit 1
-    fi
-```
-
-### What Happens in CI
-
-1. CI checks out your code
-2. Runs `npm install --package-lock-only` (regenerates lockfile without installing packages)
-3. Checks if lockfile changed
-4. **Fails the build** if lockfile is out of sync
-5. Displays clear error message with remediation steps
-
-### Why This is Required
-
-- Catches desync before it reaches production
-- Enforces consistent dependency management across the team
-- Prevents security and reproducibility issues
-- Acts as a quality gate for dependency changes
+The function returns:
+- `inSync` (boolean): Whether lockfile matches package.json
+- `exitCode` (number): 0 for success, 1 for failure
+- `message` (string): Human-readable status message
+- `fixMessage` (string|null): Instructions to fix any issues
 
 ## Remediation Steps
 
-If the CI check fails:
+If the CI check or pre-push hook fails:
 
 1. **Pull the latest changes** from your branch
 2. **Run npm install** locally:
@@ -190,12 +253,130 @@ If the CI check fails:
 
 ## Best Practices
 
-1. **Always use npm install** for adding, removing, or updating packages
-2. **Commit both files together** - package.json and package-lock.json should always be committed together
-3. **Use npm ci in CI/CD** - ensures exact versions from lockfile are installed
-4. **Use npm install locally** - keeps lockfile in sync during development
-5. **Review lockfile changes** - especially in PRs, to understand transitive dependency updates
-6. **Use consistent npm version** - lock npm version in CI and document required version for developers
+### Always Commit Both Files
+
+When updating dependencies, commit both files together:
+
+```bash
+npm install lodash
+# Don't do this:
+git add package.json
+# Do this:
+git add package.json package-lock.json
+git commit -m "Add lodash dependency"
+```
+
+### Use npm install, Not npm ci, for Updates
+
+- `npm install`: Updates lockfile when package.json changes (use during development)
+- `npm ci`: Installs from lockfile without modifying it (use in CI/CD)
+
+### After Merge Conflicts
+
+If you encounter merge conflicts in package-lock.json:
+
+```bash
+# Accept the package.json resolution
+git checkout --ours package.json  # or --theirs
+git add package.json
+
+# Regenerate lockfile
+rm package-lock.json
+npm install
+git add package-lock.json
+git commit -m "Resolve dependency conflicts"
+```
+
+### Consistent npm Version
+
+Different npm versions may generate different lockfile formats. Document the required npm version:
+
+```json
+{
+  "engines": {
+    "npm": ">=10.0.0"
+  }
+}
+```
+
+## Troubleshooting
+
+### "Lockfile is out of sync" Error
+
+**Symptoms**: Pre-push hook or CI fails with "Lockfile is out of sync"
+
+**Cause**: Dependencies in package.json don't have matching entries in package-lock.json
+
+**Fix**:
+```bash
+npm install
+git add package-lock.json
+git commit -m "Sync lockfile with package.json"
+git push
+```
+
+### "package.json not found" Error
+
+**Symptoms**: Script fails with "package.json not found"
+
+**Cause**: Running the script from wrong directory or project missing package.json
+
+**Fix**: Ensure you're in the project root directory when running the script.
+
+### "package-lock.json not found" Error
+
+**Symptoms**: Script fails with "package-lock.json not found"
+
+**Cause**: Lockfile was deleted or never generated
+
+**Fix**:
+```bash
+npm install
+```
+
+### "Failed to parse" Error
+
+**Symptoms**: Script fails with JSON parsing errors
+
+**Cause**: Malformed package.json or package-lock.json
+
+**Fix**:
+```bash
+# Validate JSON syntax
+node -e "JSON.parse(require('fs').readFileSync('package.json'))"
+
+# Regenerate lockfile if corrupted
+rm package-lock.json
+npm install
+```
+
+### Hook Not Running
+
+**Symptoms**: Push succeeds without running lockfile check
+
+**Cause**: Hook not installed or not executable
+
+**Fix**:
+```bash
+# Re-run setup
+node scripts/setup-hooks.js
+
+# Check hook exists and is executable
+ls -la .git/hooks/pre-push
+
+# Make executable if needed
+chmod +x .git/hooks/pre-push
+```
+
+### Bypassing the Hook (Emergency Only)
+
+If you absolutely need to push without the hook:
+
+```bash
+git push --no-verify origin main
+```
+
+⚠️ **Warning**: This skips all pre-push hooks. Only use in emergencies and fix the lockfile immediately after.
 
 ## FAQ
 
@@ -211,10 +392,26 @@ If the CI check fails:
 ### Q: Can I disable this check?
 **A:** No. This is a required quality gate for all projects. If you believe you have a valid exception, discuss with the team.
 
+## File Structure
+
+```
+scripts/
+├── verify-lockfile.js      # Core verification logic
+├── setup-hooks.js          # Hook installation script
+└── git-hooks/
+    └── pre-push            # Pre-push hook template
+
+.github/workflows/
+└── lockfile-check.yml      # CI workflow
+```
+
 ## Summary
 
-- **What**: Automated check ensuring package-lock.json matches package.json
-- **Why**: Prevents non-deterministic builds and security vulnerabilities
-- **How**: Run `npm install` after any package.json changes
-- **Where**: Required in all CI/CD pipelines
-- **Fix**: Run `npm install` locally and commit the updated lockfile
+| Component | Purpose | When It Runs |
+|-----------|---------|--------------|
+| `verify-lockfile.js` | Core verification logic | Direct execution, imported by hooks |
+| `pre-push` hook | Block pushes with out-of-sync lockfile | Every `git push` |
+| `setup-hooks.js` | Install hooks for local development | One-time setup, re-run to update |
+| CI workflow | Validate lockfile in PRs | Every pull request |
+
+The guardrail system ensures dependency consistency across your entire development workflow.
