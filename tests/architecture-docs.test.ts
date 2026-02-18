@@ -504,3 +504,162 @@ describe("PIPELINE_CHECKLIST.md documentation", () => {
     );
   });
 });
+
+describe("Source Code Documentation - JSDoc Comments", () => {
+  const agentCronPath = path.join(srcDir, "installer", "agent-cron.ts");
+  const stepOpsPath = path.join(srcDir, "installer", "step-ops.ts");
+
+  it("should have JSDoc comment on buildPollingPrompt() in agent-cron.ts", () => {
+    assert.ok(fs.existsSync(agentCronPath), "agent-cron.ts file should exist");
+    const content = fs.readFileSync(agentCronPath, "utf-8");
+
+    // Check for JSDoc comment before buildPollingPrompt function
+    const hasJSDoc = /\/\*\*[\s\S]*?\*\/\s*export function buildPollingPrompt/.test(content);
+    assert.ok(hasJSDoc, "buildPollingPrompt() should have a JSDoc comment");
+  });
+
+  it("should reference 'bidirectional model fallback' in buildPollingPrompt() JSDoc", () => {
+    const content = fs.readFileSync(agentCronPath, "utf-8");
+
+    // Extract JSDoc comment for buildPollingPrompt
+    const jsdocMatch = content.match(/\/\*\*([\s\S]*?)\*\/\s*export function buildPollingPrompt/);
+    assert.ok(jsdocMatch, "Should find JSDoc for buildPollingPrompt");
+
+    const jsdocContent = jsdocMatch![1];
+    assert.ok(
+      jsdocContent.toLowerCase().includes("bidirectional model fallback"),
+      "buildPollingPrompt JSDoc should reference 'bidirectional model fallback'"
+    );
+  });
+
+  it("should explain two-phase approach in buildPollingPrompt() JSDoc", () => {
+    const content = fs.readFileSync(agentCronPath, "utf-8");
+
+    const jsdocMatch = content.match(/\/\*\*([\s\S]*?)\*\/\s*export function buildPollingPrompt/);
+    assert.ok(jsdocMatch, "Should find JSDoc for buildPollingPrompt");
+
+    const jsdocContent = jsdocMatch![1].toLowerCase();
+    assert.ok(
+      jsdocContent.includes("phase 1") || jsdocContent.includes("phase one"),
+      "Should explain Phase 1 in buildPollingPrompt JSDoc"
+    );
+    assert.ok(
+      jsdocContent.includes("phase 2") || jsdocContent.includes("phase two"),
+      "Should explain Phase 2 in buildPollingPrompt JSDoc"
+    );
+  });
+
+  it("should have JSDoc comment on peekStep() in step-ops.ts", () => {
+    assert.ok(fs.existsSync(stepOpsPath), "step-ops.ts file should exist");
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    const hasJSDoc = /\/\*\*[\s\S]*?\*\/\s*export function peekStep/.test(content);
+    assert.ok(hasJSDoc, "peekStep() should have a JSDoc comment");
+  });
+
+  it("should reference 'bidirectional model fallback' in peekStep() JSDoc", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    // Match the JSDoc immediately before peekStep using unique opening text
+    const jsdocMatch = content.match(/\/\*\*\s*\n\s*\* Lightweight check: does this agent have any pending[\s\S]*?\*\/\s*export function peekStep/);
+    assert.ok(jsdocMatch, "Should find JSDoc for peekStep");
+
+    // Normalize whitespace and JSDoc markers to handle multi-line phrase
+    const normalizedContent = jsdocMatch![0].toLowerCase().replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ');
+    assert.ok(
+      normalizedContent.includes("bidirectional model fallback"),
+      "peekStep JSDoc should reference 'bidirectional model fallback'"
+    );
+  });
+
+  it("should explain lightweight check purpose in peekStep() JSDoc", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    const jsdocMatch = content.match(/\/\*\*\s*\n\s*\* Lightweight check: does this agent have any pending[\s\S]*?\*\/\s*export function peekStep/);
+    assert.ok(jsdocMatch, "Should find JSDoc for peekStep");
+
+    const jsdocContent = jsdocMatch![0].toLowerCase();
+    assert.ok(
+      jsdocContent.includes("lightweight") || jsdocContent.includes("cheap"),
+      "peekStep JSDoc should explain it's a lightweight check"
+    );
+    assert.ok(
+      jsdocContent.includes("phase 1") || jsdocContent.includes("phase one"),
+      "peekStep JSDoc should reference Phase 1 of the pattern"
+    );
+  });
+
+  it("should have JSDoc comment on claimStep() in step-ops.ts", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    const hasJSDoc = /\/\*\*[\s\S]*?\*\/\s*export function claimStep/.test(content);
+    assert.ok(hasJSDoc, "claimStep() should have a JSDoc comment");
+  });
+
+  it("should reference 'bidirectional model fallback' in claimStep() JSDoc", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    // Match the JSDoc immediately before claimStep using unique opening text
+    const jsdocMatch = content.match(/\/\*\*\s*\n\s*\* Find and claim a pending step for an agent[\s\S]*?\*\/\s*export function claimStep/);
+    assert.ok(jsdocMatch, "Should find JSDoc for claimStep");
+
+    // Normalize whitespace and JSDoc markers to handle multi-line phrase
+    const normalizedContent = jsdocMatch![0].toLowerCase().replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ');
+    assert.ok(
+      normalizedContent.includes("bidirectional model fallback"),
+      "claimStep JSDoc should reference 'bidirectional model fallback'"
+    );
+  });
+
+  it("should explain work acquisition in claimStep() JSDoc", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    const jsdocMatch = content.match(/\/\*\*\s*\n\s*\* Find and claim a pending step for an agent[\s\S]*?\*\/\s*export function claimStep/);
+    assert.ok(jsdocMatch, "Should find JSDoc for claimStep");
+
+    const jsdocContent = jsdocMatch![0].toLowerCase();
+    assert.ok(
+      jsdocContent.includes("work") && jsdocContent.includes("acquisition"),
+      "claimStep JSDoc should explain work acquisition"
+    );
+  });
+
+  it("should have JSDoc comment on cleanupAbandonedSteps() in step-ops.ts", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    const hasJSDoc = /\/\*\*[\s\S]*?\*\/\s*export function cleanupAbandonedSteps/.test(content);
+    assert.ok(hasJSDoc, "cleanupAbandonedSteps() should have a JSDoc comment");
+  });
+
+  it("should reference 'bidirectional model fallback' in cleanupAbandonedSteps() JSDoc", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    // Match the JSDoc immediately before cleanupAbandonedSteps - use [^/]* to avoid matching other /** blocks
+    const jsdocMatch = content.match(/\/\*\*\s*\n\s*\* Find steps that have been "running"[\s\S]*?\*\/\s*export function cleanupAbandonedSteps/);
+    assert.ok(jsdocMatch, "Should find JSDoc for cleanupAbandonedSteps");
+
+    // Normalize whitespace and JSDoc markers to handle multi-line phrase
+    const normalizedContent = jsdocMatch![0].toLowerCase().replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ');
+    assert.ok(
+      normalizedContent.includes("bidirectional model fallback"),
+      "cleanupAbandonedSteps JSDoc should reference 'bidirectional model fallback'"
+    );
+  });
+
+  it("should explain cooldown mechanism in cleanupAbandonedSteps() JSDoc", () => {
+    const content = fs.readFileSync(stepOpsPath, "utf-8");
+
+    const jsdocMatch = content.match(/\/\*\*\s*\n\s*\* Find steps that have been "running"[\s\S]*?\*\/\s*export function cleanupAbandonedSteps/);
+    assert.ok(jsdocMatch, "Should find JSDoc for cleanupAbandonedSteps");
+
+    const jsdocContent = jsdocMatch![0].toLowerCase();
+    assert.ok(
+      jsdocContent.includes("cooldown") || jsdocContent.includes("abandoned"),
+      "cleanupAbandonedSteps JSDoc should explain cooldown-triggered retry mechanism"
+    );
+    assert.ok(
+      jsdocContent.includes("threshold") || jsdocContent.includes("max_abandon"),
+      "cleanupAbandonedSteps JSDoc should mention abandonment threshold"
+    );
+  });
+});

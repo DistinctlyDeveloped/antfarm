@@ -245,7 +245,20 @@ const MAX_ABANDON_RESETS = 5; // abandoned steps get more chances than explicit 
 
 /**
  * Find steps that have been "running" for too long and reset them to pending.
- * This catches cases where an agent claimed a step but never completed/failed it.
+ *
+ * This implements the cooldown-triggered retry mechanism of the bidirectional
+ * model fallback pattern. When an agent claims a step but disappears without
+ * completing or failing it (e.g., network issues, process crash), this function
+ * detects the abandonment after a threshold period (max role timeout + 5 min buffer).
+ *
+ * Abandoned steps are reset to "pending" for retry up to MAX_ABANDON_RESETS times,
+ * distinguishing transient agent failures from actual work failures. Unlike explicit
+ * step failures which increment retry_count, abandonment uses a separate abandoned_count
+ * to avoid penalizing agents for infrastructure issues.
+ *
+ * This cleanup is called from claimStep() with a 5-minute global throttle, and can
+ * also be invoked independently via medic/health-check crons.
+ *
  * Exported so it can be called from medic/health-check crons independently of claimStep.
  */
 export function cleanupAbandonedSteps(): void {
@@ -386,8 +399,18 @@ export type PeekResult = "HAS_WORK" | "NO_WORK";
 
 /**
  * Lightweight check: does this agent have any pending/waiting steps in active runs?
- * Unlike claimStep(), this runs a single cheap COUNT query — no cleanup, no context resolution.
- * Returns "HAS_WORK" if any pending/waiting steps exist, "NO_WORK" otherwise.
+ *
+ * This is Phase 1 of the bidirectional model fallback pattern — a cheap, read-only
+ * query used to determine if work exists without side effects. The polling model
+ * (inexpensive/fast) calls this first. Only if this returns "HAS_WORK" does the
+ * system proceed to claimStep() which may trigger more expensive operations.
+ *
+ * Unlike claimStep(), this runs a single cheap COUNT query — no cleanup, no context
+ * resolution, no state changes. Returns "HAS_WORK" if any pending/waiting steps
+ * exist, "NO_WORK" otherwise.
+ *
+ * @param agentId - The agent identifier to check for pending work
+ * @returns "HAS_WORK" if pending/waiting steps exist, "NO_WORK" otherwise
  */
 export function peekStep(agentId: string): PeekResult {
   const db = getDb();
@@ -417,6 +440,21 @@ const CLEANUP_THROTTLE_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
  * Find and claim a pending step for an agent, returning the resolved input.
+ *
+ * This is the work acquisition phase of the bidirectional model fallback pattern.
+ * Called after peekStep() returns "HAS_WORK", this function:
+ * 1. Triggers cleanupAbandonedSteps() (throttled to once per 5 minutes) to detect
+ *    and reset steps where agents disappeared without completing — part of the
+ *    cooldown-triggered retry mechanism
+ * 2. Atomically claims the next available pending step for this agent
+ * 3. Resolves template variables against run context
+ * 4. For loop steps, manages story assignment and progress tracking
+ *
+ * The bidirectional model fallback pattern delegates the actual work execution
+ * to a separate model (via sessions_spawn) after this claim succeeds.
+ *
+ * @param agentId - The agent identifier claiming work
+ * @returns ClaimResult with found status, step details, and resolved input if work was claimed
  */
 export function claimStep(agentId: string): ClaimResult {
   // Throttle cleanup: run at most once every 5 minutes across all agents

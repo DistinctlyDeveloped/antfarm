@@ -90,6 +90,24 @@ The workflow cannot advance until you report. Your session ending without report
 const DEFAULT_POLLING_TIMEOUT_SECONDS = 120;
 const DEFAULT_POLLING_MODEL = "default";
 
+/**
+ * Build the polling prompt for the bidirectional model fallback pattern.
+ *
+ * This implements a two-phase approach:
+ * 1. Phase 1 (Polling): A lightweight check using `step peek` to see if work exists,
+ *    executed by a cheap/fast polling model (e.g., Haiku). This minimizes cost since
+ *    most polls return NO_WORK.
+ * 2. Phase 2 (Work): If work exists, `step claim` is called and the full work is
+ *    delegated to a more capable work model (e.g., Sonnet/Claude) via sessions_spawn.
+ *
+ * This bidirectional model fallback pattern allows the system to use cheaper models
+ * for frequent polls while reserving expensive models for actual work execution.
+ *
+ * @param workflowId - The workflow identifier
+ * @param agentId - The agent identifier within the workflow
+ * @param workModel - Optional model to use for work execution (defaults to "default")
+ * @returns The polling prompt string with embedded step peek/claim commands
+ */
 export function buildPollingPrompt(workflowId: string, agentId: string, workModel?: string): string {
   const fullAgentId = `${workflowId}_${agentId}`;
   const cli = resolveAntfarmCli();
