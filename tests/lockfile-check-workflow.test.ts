@@ -47,9 +47,9 @@ describe("lockfile-check GitHub Actions workflow", () => {
     assert.equal(String(nodeVersion), "22", "node version should be 22");
 
     const runStep = steps.find(
-      (step: any) => step?.run === "node scripts/check-lockfile-sync.js"
+      (step: any) => step?.run === "node scripts/verify-lockfile.js"
     );
-    assert.ok(runStep, "lockfile sync check step should run script");
+    assert.ok(runStep, "lockfile sync check step should run verify-lockfile.js script");
   });
 
   it("uses actions/checkout@v4", () => {

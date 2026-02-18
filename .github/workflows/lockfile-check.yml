@@ -26,4 +26,4 @@ jobs:
 
       # Run the lockfile sync guardrail script (fails on mismatch)
       - name: Run lockfile sync check
-        run: node scripts/check-lockfile-sync.js
+        run: node scripts/verify-lockfile.js
