@@ -12,7 +12,11 @@ import { fileURLToPath } from 'node:url';
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const projectRoot = join(__dirname, '..');
 const scriptPath = join(projectRoot, 'scripts', 'verify-lockfile.js');
-const tempDir = join(projectRoot, '.test-temp');
+
+// Generate unique temp dir for each test to avoid race conditions
+function getTempDir() {
+  return join(projectRoot, `.test-temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+}
 
 test('Script file exists at scripts/verify-lockfile.js', () => {
   assert.ok(existsSync(scriptPath), 'verify-lockfile.js should exist');
@@ -73,55 +77,61 @@ test('Script works in CI environment (no color codes)', () => {
 });
 
 test('Script has error handling for missing lockfile', async () => {
-  // Create a temp directory without lockfile
-  mkdirSync(tempDir, { recursive: true });
-  writeFileSync(join(tempDir, 'package.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
-  
-  const result = spawnSync('node', [scriptPath], {
-    cwd: tempDir,
-    encoding: 'utf8',
-  });
-  
-  // Clean up
-  rmSync(tempDir, { recursive: true, force: true });
-  
-  assert.strictEqual(result.status, 1, 'Should exit with code 1 when lockfile missing');
-  assert.match(result.stderr + result.stdout, /package-lock\.json not found/i, 'Should report missing lockfile');
-  assert.match(result.stderr + result.stdout, /npm install/i, 'Should suggest npm install');
+  const tempDir = getTempDir();
+  try {
+    // Create a temp directory without lockfile
+    mkdirSync(tempDir, { recursive: true });
+    writeFileSync(join(tempDir, 'package.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
+    
+    const result = spawnSync('node', [scriptPath], {
+      cwd: tempDir,
+      encoding: 'utf8',
+    });
+    
+    assert.strictEqual(result.status, 1, 'Should exit with code 1 when lockfile missing');
+    assert.match(result.stderr + result.stdout, /package-lock\.json not found/i, 'Should report missing lockfile');
+    assert.match(result.stderr + result.stdout, /npm install/i, 'Should suggest npm install');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });
 
 test('Script handles malformed package.json gracefully', async () => {
-  mkdirSync(tempDir, { recursive: true });
-  writeFileSync(join(tempDir, 'package.json'), 'not valid json {');
-  writeFileSync(join(tempDir, 'package-lock.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
-  
-  const result = spawnSync('node', [scriptPath], {
-    cwd: tempDir,
-    encoding: 'utf8',
-  });
-  
-  // Clean up
-  rmSync(tempDir, { recursive: true, force: true });
-  
-  assert.strictEqual(result.status, 1, 'Should exit with code 1 when package.json is malformed');
-  assert.match(result.stderr + result.stdout, /parse|error/i, 'Should report parse error');
+  const tempDir = getTempDir();
+  try {
+    mkdirSync(tempDir, { recursive: true });
+    writeFileSync(join(tempDir, 'package.json'), 'not valid json {');
+    writeFileSync(join(tempDir, 'package-lock.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
+    
+    const result = spawnSync('node', [scriptPath], {
+      cwd: tempDir,
+      encoding: 'utf8',
+    });
+    
+    assert.strictEqual(result.status, 1, 'Should exit with code 1 when package.json is malformed');
+    assert.match(result.stderr + result.stdout, /parse|error/i, 'Should report parse error');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });
 
 test('Script handles malformed package-lock.json gracefully', async () => {
-  mkdirSync(tempDir, { recursive: true });
-  writeFileSync(join(tempDir, 'package.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
-  writeFileSync(join(tempDir, 'package-lock.json'), 'not valid json {');
-  
-  const result = spawnSync('node', [scriptPath], {
-    cwd: tempDir,
-    encoding: 'utf8',
-  });
-  
-  // Clean up
-  rmSync(tempDir, { recursive: true, force: true });
-  
-  assert.strictEqual(result.status, 1, 'Should exit with code 1 when lockfile is malformed');
-  assert.match(result.stderr + result.stdout, /parse|error/i, 'Should report parse error');
+  const tempDir = getTempDir();
+  try {
+    mkdirSync(tempDir, { recursive: true });
+    writeFileSync(join(tempDir, 'package.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
+    writeFileSync(join(tempDir, 'package-lock.json'), 'not valid json {');
+    
+    const result = spawnSync('node', [scriptPath], {
+      cwd: tempDir,
+      encoding: 'utf8',
+    });
+    
+    assert.strictEqual(result.status, 1, 'Should exit with code 1 when lockfile is malformed');
+    assert.match(result.stderr + result.stdout, /parse|error/i, 'Should report parse error');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });
 
 test('Script checks for dependencies, devDependencies, optionalDependencies, and peerDependencies', () => {
@@ -151,19 +161,21 @@ test('Script execution is reasonably fast', () => {
 });
 
 test('Script handles missing package.json', async () => {
-  mkdirSync(tempDir, { recursive: true });
-  writeFileSync(join(tempDir, 'package-lock.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
-  
-  const result = spawnSync('node', [scriptPath], {
-    cwd: tempDir,
-    encoding: 'utf8',
-  });
-  
-  // Clean up
-  rmSync(tempDir, { recursive: true, force: true });
-  
-  assert.strictEqual(result.status, 1, 'Should exit with code 1 when package.json missing');
-  assert.match(result.stderr + result.stdout, /package\.json not found/i, 'Should report missing package.json');
+  const tempDir = getTempDir();
+  try {
+    mkdirSync(tempDir, { recursive: true });
+    writeFileSync(join(tempDir, 'package-lock.json'), JSON.stringify({ name: 'test', version: '1.0.0' }));
+    
+    const result = spawnSync('node', [scriptPath], {
+      cwd: tempDir,
+      encoding: 'utf8',
+    });
+    
+    assert.strictEqual(result.status, 1, 'Should exit with code 1 when package.json missing');
+    assert.match(result.stderr + result.stdout, /package\.json not found/i, 'Should report missing package.json');
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });
 
 test('verifyLockfileSync function returns correct structure when in sync', async () => {
