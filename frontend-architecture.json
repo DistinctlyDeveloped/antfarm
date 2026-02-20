@@ -1,0 +1,50 @@
+{
+  "project": "antfarm",
+  "description": "Build your agent team in OpenClaw with one command",
+  "lastUpdated": "2026-02-20",
+  "type": "typescript-cli",
+  "visibility": "public",
+  "owner": "pm-agent",
+  
+  "techStack": {
+    "language": "TypeScript",
+    "runtime": "Node.js",
+    "cli": "Commander.js",
+    "target": "OpenClaw integration"
+  },
+
+  "keyFeatures": [
+    "Multi-agent workflow orchestration",
+    "One-command agent team setup",
+    "OpenClaw integration",
+    "Agent cron job management"
+  ],
+
+  "structure": {
+    "src/": {
+      "description": "TypeScript source",
+      "type": "directory"
+    },
+    "dist/": {
+      "description": "Compiled JavaScript",
+      "type": "directory"
+    },
+    "templates/": {
+      "description": "Agent templates",
+      "type": "directory"
+    }
+  },
+
+  "deployment": {
+    "platform": "npm",
+    "install": "npm install -g antfarm",
+    "usage": "antfarm workflow install <name>"
+  },
+
+  "agentGuidance": {
+    "language": "TypeScript",
+    "style": "CLI tool with clear commands",
+    "integration": "OpenClaw agent spawning",
+    "workflows": "Self-advancing via SQLite polling"
+  }
+}
