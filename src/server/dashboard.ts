@@ -74,8 +74,23 @@ function getRunById(id: string): (RunInfo & { steps: StepInfo[] }) | null {
   return { ...run, steps };
 }
 
+// Security headers to protect against common attacks
+function getSecurityHeaders(): Record<string, string> {
+  return {
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self';",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-XSS-Protection": "1; mode=block",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  };
+}
+
 function json(res: http.ServerResponse, data: unknown, status = 200, reqOrigin?: string) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = { 
+    "Content-Type": "application/json",
+    ...getSecurityHeaders(),
+  };
   
   // Only set CORS headers if origin is explicitly allowed
   if (reqOrigin && isOriginAllowed(reqOrigin)) {
@@ -94,7 +109,10 @@ function serveHTML(res: http.ServerResponse) {
   // In dist, index.html won't exist—serve from src
   const srcHtmlPath = path.resolve(__dirname, "..", "..", "src", "server", "index.html");
   const filePath = fs.existsSync(htmlPath) ? htmlPath : srcHtmlPath;
-  res.writeHead(200, { "Content-Type": "text/html" });
+  res.writeHead(200, { 
+    "Content-Type": "text/html",
+    ...getSecurityHeaders(),
+  });
   res.end(fs.readFileSync(filePath, "utf-8"));
 }
 
@@ -112,11 +130,15 @@ export function startDashboard(port = 3333): http.Server {
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type",
           "Access-Control-Allow-Credentials": "true",
+          ...getSecurityHeaders(),
         });
         res.end();
       } else {
         // Reject preflight from non-allowed origins
-        res.writeHead(403, { "Content-Type": "application/json" });
+        res.writeHead(403, { 
+          "Content-Type": "application/json",
+          ...getSecurityHeaders(),
+        });
         res.end(JSON.stringify({ error: "Origin not allowed" }));
       }
       return;
@@ -170,7 +192,8 @@ export function startDashboard(port = 3333): http.Server {
       if (fs.existsSync(resolvedFont)) {
         const headers: Record<string, string> = { 
           "Content-Type": "font/woff2", 
-          "Cache-Control": "public, max-age=31536000" 
+          "Cache-Control": "public, max-age=31536000",
+          ...getSecurityHeaders(),
         };
         // Only allow fonts from allowed origins
         if (origin && isOriginAllowed(origin)) {
@@ -187,7 +210,11 @@ export function startDashboard(port = 3333): http.Server {
       const srcLogoPath = path.resolve(__dirname, "..", "..", "src", "..", "assets", "logo.jpeg");
       const resolvedLogo = fs.existsSync(logoPath) ? logoPath : srcLogoPath;
       if (fs.existsSync(resolvedLogo)) {
-        res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400" });
+        res.writeHead(200, { 
+          "Content-Type": "image/jpeg", 
+          "Cache-Control": "public, max-age=86400",
+          ...getSecurityHeaders(),
+        });
         return res.end(fs.readFileSync(resolvedLogo));
       }
     }
