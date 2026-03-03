@@ -1,0 +1,175 @@
+{
+  "project": "antfarm-dashboard",
+  "description": "Real-time web dashboard for monitoring Antfarm workflow runs - served by Node.js HTTP server",
+  "lastUpdated": "2025-01-28",
+  
+  "componentMap": {
+    "header": {
+      "file": "src/server/index.html",
+      "selector": "header",
+      "purpose": "Top navigation with workflow selector and theme toggle",
+      "children": ["header img (logo)", "header h1", "select (workflow)", ".theme-toggle", ".medic-badge", ".refresh-note"]
+    },
+    "kanban-board": {
+      "file": "src/server/index.html",
+      "selector": ".board",
+      "purpose": "Main kanban view with workflow step columns",
+      "children": [".column", ".column-header", ".cards"]
+    },
+    "workflow-column": {
+      "file": "src/server/index.html",
+      "selector": ".column",
+      "purpose": "Individual step column (plan, setup, implement, etc.)",
+      "children": [".column-header", ".count", ".cards", ".card"]
+    },
+    "run-card": {
+      "file": "src/server/index.html",
+      "selector": ".card",
+      "purpose": "Individual workflow run card within a column",
+      "children": [".card-title", ".card-meta", ".badge"],
+      "states": ["done", "failed", "running", "pending"]
+    },
+    "detail-panel": {
+      "file": "src/server/index.html",
+      "selector": ".overlay + .panel",
+      "purpose": "Slide-out panel showing run details",
+      "children": [".panel-close", "h2", ".panel-task", ".panel-meta", ".steps-list", ".stories-list"]
+    },
+    "step-row": {
+      "file": "src/server/index.html",
+      "selector": ".step-row",
+      "purpose": "Individual step within detail panel",
+      "children": [".step-icon", ".step-name", ".step-agent", ".step-status"]
+    },
+    "medic-panel": {
+      "file": "src/server/index.html",
+      "selector": ".medic-panel",
+      "purpose": "Health monitoring overlay for stuck agents",
+      "children": [".medic-panel-header", ".medic-panel-body", ".medic-stat", ".medic-check"]
+    },
+    "stories-section": {
+      "file": "src/server/index.html",
+      "selector": ".stories-list",
+      "purpose": "Collapsible story list within run detail",
+      "children": [".story-row", ".story-header", ".story-chevron", ".story-content"]
+    }
+  },
+
+  "cssOwnershipMap": {
+    "src/server/index.html (inline <style>)": {
+      "scope": "global",
+      "responsibilities": [
+        "CSS custom properties with light/dark theme support",
+        "Base reset and typography",
+        "All component styles",
+        "Responsive breakpoints",
+        "Animations (pulse, transitions)"
+      ],
+      "sections": {
+        "theme-tokens": "CSS :root variables for theming",
+        "dark-mode": "[data-theme=\"dark\"] and prefers-color-scheme: dark",
+        "base": "Reset, body, header styles",
+        "theme-toggle": "Dark/light mode switch button",
+        "board": "Kanban board layout",
+        "cards": "Run card styles with state variants",
+        "overlay-panel": "Detail panel modal styles",
+        "steps": "Step row styles within detail panel",
+        "badges": "Status badge components",
+        "medic": "Medic health indicator and panel",
+        "stories": "Story list collapsible sections",
+        "logs": "Log output styling",
+        "responsive": "Mobile breakpoint adjustments"
+      }
+    }
+  },
+
+  "dependencyGraph": {
+    "external": {
+      "fonts": [
+        {
+          "url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono&display=swap",
+          "usage": "Primary UI font (Inter) and monospace for agent names (Geist Mono)",
+          "fallbacks": "-apple-system, BlinkMacSystemFont, sans-serif"
+        }
+      ],
+      "cdn": []
+    },
+    "internal": {
+      "src/server/dashboard.ts": ["src/server/index.html (served as /)"],
+      "src/server/index.html": ["/api/workflows", "/api/runs", "/api/medic/status", "/logo.jpeg"]
+    },
+    "apiEndpoints": {
+      "/api/workflows": "GET - List available workflows",
+      "/api/runs": "GET - List runs (optional ?workflow= filter)",
+      "/api/runs/:id": "GET - Single run with steps",
+      "/api/runs/:id/events": "GET - Run event log",
+      "/api/runs/:id/stories": "GET - Story breakdown for run",
+      "/api/medic/status": "GET - Health check status",
+      "/api/medic/checks": "GET - Recent medic checks"
+    }
+  },
+
+  "layerClassification": {
+    "foundation": {
+      "description": "Design tokens and CSS custom properties",
+      "files": ["src/server/index.html (lines 1-120)"],
+      "contains": [
+        ":root CSS variables for theming",
+        "Light theme defaults",
+        "Dark theme overrides",
+        "Auto dark mode via prefers-color-scheme"
+      ],
+      "stability": "high - theme changes affect entire UI",
+      "tokens": {
+        "colors": ["--bg-page", "--bg-surface", "--text-primary", "--text-secondary", "--accent-green", "--accent-orange", "--accent-teal"],
+        "layout": ["--border", "--shadow", "--overlay"],
+        "semantic": ["--header-bg", "--header-border"]
+      }
+    },
+    "layout": {
+      "description": "Page structure and grid systems",
+      "files": ["src/server/index.html"],
+      "contains": [
+        "header flex layout",
+        ".board flex container for kanban",
+        ".column flex layout",
+        ".overlay fixed positioning"
+      ],
+      "stability": "medium"
+    },
+    "components": {
+      "description": "Reusable UI components",
+      "files": ["src/server/index.html"],
+      "contains": [
+        ".card - workflow run cards",
+        ".badge - status indicators",
+        ".step-row - step list items",
+        ".medic-badge - health indicator",
+        ".panel - detail modal",
+        ".theme-toggle - dark mode switch"
+      ],
+      "stability": "medium"
+    },
+    "state-management": {
+      "description": "JavaScript state and DOM manipulation",
+      "files": ["src/server/index.html (inline <script>)"],
+      "contains": [
+        "Theme persistence (localStorage)",
+        "Auto-refresh polling (30s)",
+        "Panel open/close state",
+        "Medic panel toggle",
+        "Story/step expand/collapse"
+      ],
+      "stability": "low - frequent updates expected"
+    }
+  },
+
+  "agentGuidance": {
+    "theming": "Always use CSS custom properties, never hardcode colors. Both light and dark themes must be updated together.",
+    "addingColumns": "New workflow steps automatically create columns via /api/workflows. No frontend changes needed.",
+    "cardStates": "Card states use border-left color: .done (green), .failed (orange), default (no border).",
+    "apiContract": "Dashboard expects specific JSON shapes from dashboard.ts. Coordinate changes with backend.",
+    "mobile": "Test at 768px breakpoint. Board stacks vertically on mobile.",
+    "fonts": "Use 'Inter' for UI text, 'Geist Mono' for agent names and code. No additional fonts without approval."
+  }
+}

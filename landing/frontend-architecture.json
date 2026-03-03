@@ -1,0 +1,198 @@
+{
+  "project": "antfarm-landing",
+  "description": "Static marketing landing page for Antfarm - multi-agent workflow system for OpenClaw",
+  "lastUpdated": "2025-01-28",
+  
+  "componentMap": {
+    "topbar": {
+      "file": "index.html",
+      "selector": ".topbar",
+      "purpose": "Sticky navigation header with brand and links",
+      "children": [".topbar-brand", ".topbar-links", ".topbar-gh"]
+    },
+    "hero": {
+      "file": "index.html",
+      "selector": ".hero",
+      "purpose": "Primary value proposition and install CTA",
+      "children": [".hero-logo", ".hero h1", ".hero-sub", ".install-block"]
+    },
+    "workflows": {
+      "file": "index.html",
+      "selector": "#workflows",
+      "purpose": "Feature showcase of bundled workflows",
+      "children": [".wf-card", ".wf-header", ".wf-pipeline"]
+    },
+    "why-it-works": {
+      "file": "index.html",
+      "selector": ".steps-grid:nth-of-type(1)",
+      "purpose": "Value proposition cards",
+      "children": [".step-card"]
+    },
+    "how-it-works": {
+      "file": "index.html",
+      "selector": ".section:has(.step-num)",
+      "purpose": "Step-by-step process explanation",
+      "children": [".step-card:has(.step-num)"]
+    },
+    "ralph-section": {
+      "file": "index.html",
+      "selector": ".ralph-section",
+      "purpose": "Built-on-Ralph attribution block",
+      "children": [".ralph-row", ".ralph-img"]
+    },
+    "code-examples": {
+      "file": "index.html",
+      "selector": ".code-block",
+      "purpose": "Syntax-highlighted terminal/YAML examples",
+      "children": [".code-header", ".code-tab", "pre", "code"]
+    },
+    "security": {
+      "file": "index.html",
+      "selector": "#security",
+      "purpose": "Security trust signals",
+      "children": [".security-grid", ".security-item"]
+    },
+    "dashboard": {
+      "file": "index.html",
+      "selector": ".dashboard-frame",
+      "purpose": "Product screenshot showcase",
+      "children": ["img"]
+    },
+    "commands": {
+      "file": "index.html",
+      "selector": "#commands",
+      "purpose": "CLI command reference",
+      "children": [".cmd-grid", ".cmd-group", ".cmd-row"]
+    },
+    "footer": {
+      "file": "index.html",
+      "selector": ".footer",
+      "purpose": "Site footer with attribution",
+      "children": [".footer-inner"]
+    }
+  },
+
+  "cssOwnershipMap": {
+    "style.css": {
+      "scope": "global",
+      "responsibilities": [
+        "CSS custom properties (design tokens)",
+        "Reset and base styles",
+        "Typography system",
+        "Layout containers",
+        "All component styles",
+        "Responsive breakpoints"
+      ],
+      "sections": {
+        "reset": "lines 1-2",
+        "fonts": "line 3",
+        "tokens": "lines 5-22",
+        "base": "lines 24-35",
+        "topbar": "lines 38-73",
+        "container": "lines 76-80",
+        "hero": "lines 83-133",
+        "sections": "lines 136-175",
+        "steps": "lines 178-213",
+        "code-blocks": "lines 216-250",
+        "workflows": "lines 253-295",
+        "security": "lines 298-322",
+        "dashboard": "lines 325-335",
+        "commands": "lines 338-370",
+        "architecture": "lines 373-386",
+        "footer": "lines 389-401",
+        "responsive": "lines 404-443"
+      }
+    },
+    "dashboard-mockup.html": {
+      "scope": "page-specific",
+      "responsibilities": [
+        "Dashboard kanban board styles (inline)"
+      ],
+      "note": "Self-contained styles in <style> tag, no external CSS dependency"
+    }
+  },
+
+  "dependencyGraph": {
+    "external": {
+      "fonts": [
+        {
+          "url": "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
+          "usage": "Primary typeface (IBM Plex Sans) and monospace (IBM Plex Mono)",
+          "fallbacks": "-apple-system, BlinkMacSystemFont, sans-serif"
+        },
+        {
+          "url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono&display=swap",
+          "usage": "Dashboard mockup only (Inter + Geist Mono)",
+          "note": "Only loaded in dashboard-mockup.html"
+        }
+      ],
+      "images": [
+        "logo.jpeg",
+        "og-image.png",
+        "dashboard-screenshot.png",
+        "dashboard-detail-screenshot.png",
+        "https://raw.githubusercontent.com/snarktank/ralph/main/ralph.webp"
+      ]
+    },
+    "internal": {
+      "index.html": ["style.css"],
+      "dashboard-mockup.html": [],
+      "dashboard-mockup-detail.html": []
+    }
+  },
+
+  "layerClassification": {
+    "foundation": {
+      "description": "Design tokens and base styles",
+      "files": ["style.css (lines 1-35)"],
+      "contains": [
+        "CSS custom properties (--bg, --text, --accent, etc.)",
+        "Box-sizing reset",
+        "Font imports",
+        "Base typography"
+      ],
+      "stability": "high - changes require full regression testing"
+    },
+    "layout": {
+      "description": "Page-level structure and containers",
+      "files": ["style.css (container, sections)"],
+      "contains": [
+        ".container max-width and padding",
+        ".section vertical rhythm",
+        "Grid systems (.steps-grid, .workflow-grid, etc.)"
+      ],
+      "stability": "medium"
+    },
+    "components": {
+      "description": "Reusable UI components",
+      "files": ["style.css (component sections)"],
+      "contains": [
+        ".topbar - sticky navigation",
+        ".hero - hero section with install block",
+        ".step-card - feature cards",
+        ".wf-card - workflow cards",
+        ".code-block - syntax highlighted code",
+        ".security-item - security feature cards",
+        ".cmd-row - command reference rows"
+      ],
+      "stability": "medium - new components can be added safely"
+    },
+    "utilities": {
+      "description": "Helper classes and overrides",
+      "files": ["style.css (inline styles in HTML)"],
+      "contains": [
+        "Responsive overrides",
+        "One-off spacing adjustments"
+      ],
+      "stability": "low - safe to modify frequently"
+    }
+  },
+
+  "agentGuidance": {
+    "addingNewSections": "Follow existing .section pattern with h2 + .section-desc + content",
+    "modifyingColors": "Update CSS custom properties in :root, never hardcode hex values",
+    "addingComponents": "Place in appropriate layer, follow BEM-like naming (block--modifier)",
+    "responsiveChanges": "Test at 768px and 480px breakpoints, mobile-first approach",
+    "typography": "Use IBM Plex Sans for UI, IBM Plex Mono for code - never add new fonts without approval"
+  }
+}
