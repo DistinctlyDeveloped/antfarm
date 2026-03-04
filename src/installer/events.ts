@@ -45,32 +45,34 @@ export function emitEvent(evt: AntfarmEvent): void {
   fireWebhook(evt);
 }
 
-// In-memory cache: runId -> notify_url | null
-const notifyUrlCache = new Map<string, string | null>();
+// In-memory cache: runId -> { notify_url, notify_auth } | null
+const notifyUrlCache = new Map<string, { url: string; auth: string | null } | null>();
 
-function getNotifyUrl(runId: string): string | null {
+function getNotifyUrl(runId: string): { url: string; auth: string | null } | null {
   if (notifyUrlCache.has(runId)) return notifyUrlCache.get(runId)!;
   try {
     const db = getDb();
-    const row = db.prepare("SELECT notify_url FROM runs WHERE id = ?").get(runId) as { notify_url: string | null } | undefined;
-    const url = row?.notify_url ?? null;
-    notifyUrlCache.set(runId, url);
-    return url;
+    const row = db.prepare("SELECT notify_url, notify_auth FROM runs WHERE id = ?").get(runId) as { notify_url: string | null; notify_auth: string | null } | undefined;
+    if (!row?.notify_url) {
+      notifyUrlCache.set(runId, null);
+      return null;
+    }
+    const result = { url: row.notify_url, auth: row.notify_auth ?? null };
+    notifyUrlCache.set(runId, result);
+    return result;
   } catch {
     return null;
   }
 }
 
 function fireWebhook(evt: AntfarmEvent): void {
-  const raw = getNotifyUrl(evt.runId);
-  if (!raw) return;
+  const notifyConfig = getNotifyUrl(evt.runId);
+  if (!notifyConfig) return;
   try {
-    let url = raw;
+    const url = notifyConfig.url;
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    const hashIdx = url.indexOf("#auth=");
-    if (hashIdx !== -1) {
-      headers["Authorization"] = decodeURIComponent(url.slice(hashIdx + 6));
-      url = url.slice(0, hashIdx);
+    if (notifyConfig.auth) {
+      headers["Authorization"] = notifyConfig.auth;
     }
     fetch(url, {
       method: "POST",
